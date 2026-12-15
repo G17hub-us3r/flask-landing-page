@@ -12,8 +12,12 @@ permissions:
   contents: read
   packages: write
 
+env:
+  IMAGE_NAME: ghcr.io/g17hub-us3r/flask-landing-page:latest
+  STACK_NAME: alvaro-landing
+
 jobs:
-  test-and-publish:
+  test-build-deploy:
     name: Test, Build and Deploy
     runs-on: ubuntu-latest
 
@@ -37,7 +41,7 @@ jobs:
           docker build \
             --provenance=false \
             --sbom=false \
-            -t ghcr.io/g17hub-us3r/flask-landing-page:latest \
+            -t "$IMAGE_NAME" \
             .
 
       - name: Log in to GitHub Container Registry
@@ -46,15 +50,38 @@ jobs:
 
       - name: Push Docker image to GHCR
         if: github.event_name == 'push'
-        run: docker push ghcr.io/g17hub-us3r/flask-landing-page:latest
+        run: docker push "$IMAGE_NAME"
 
-      - name: Deploy to VPS via SSH
+      - name: Copy stack.yml to VPS via SCP
         if: github.event_name == 'push'
-        uses: appleboy/ssh-action@v1
+        uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
           port: ${{ secrets.VPS_PORT }}
           username: ${{ secrets.VPS_USER }}
           password: ${{ secrets.VPS_PASSWORD }}
+          source: "stack.yml"
+          target: /home/${{ secrets.VPS_USER }}/flask-landing-page
+
+      - name: Deploy stack to VPS via SSH
+        if: github.event_name == 'push'
+        uses: appleboy/ssh-action@v1
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GHCR_USER: ${{ github.actor }}
+          REMOTE_DIR: /home/${{ secrets.VPS_USER }}/flask-landing-page
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          port: ${{ secrets.VPS_PORT }}
+          username: ${{ secrets.VPS_USER }}
+          password: ${{ secrets.VPS_PASSWORD }}
+          envs: GHCR_TOKEN,GHCR_USER,IMAGE_NAME,STACK_NAME,REMOTE_DIR
           script: |
-            echo "Conectado al VPS correctamente ($(whoami)@$(hostname))"
+            set -eu
+            echo "Connected to VPS ($(whoami)@$(hostname))"
+            cd "$REMOTE_DIR"
+            echo "$GHCR_TOKEN" | docker login ghcr.io -u "$GHCR_USER" --password-stdin
+            docker pull "$IMAGE_NAME"
+            docker stack deploy --with-registry-auth -c stack.yml "$STACK_NAME"
+            docker logout ghcr.io
+            docker stack services "$STACK_NAME"

@@ -12,6 +12,8 @@ A responsive, accessible landing page web application built with **Python** and 
 - `tests/test_app.py`: Automated route and API validation tests using `pytest`.
 - `pyproject.toml`: Pytest configuration (`pythonpath` and `testpaths`).
 - `Dockerfile` & `.dockerignore`: Simple `python:3.12-slim` container setup exposing port `5000`.
+- `stack.yml`: Docker Swarm stack definition with Traefik HTTPS routing (`alvaro.byronrm.com`).
+- `.github/workflows/ci-cd.yml`: GitHub Actions CI/CD pipeline (`pytest`, GHCR image build/push, SCP `stack.yml`, and Swarm stack deploy via SSH).
 - `requirements.txt`: Pinned Python dependencies (`Flask==3.1.3`, `pytest==9.2.0`).
 
 ## Local Setup

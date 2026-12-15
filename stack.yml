@@ -1,0 +1,26 @@
+version: "3.9"
+
+services:
+  alvaro-landing:
+    image: ghcr.io/g17hub-us3r/flask-landing-page:latest
+    networks:
+      - traefik-public
+    deploy:
+      replicas: 1
+      labels:
+        - "traefik.enable=true"
+        - "traefik.http.routers.alvaro-landing.entrypoints=http"
+        - "traefik.http.routers.alvaro-landing.rule=Host(`alvaro.byronrm.com`)"
+        - "traefik.http.middlewares.alvaro-landing-https-redirect.redirectscheme.scheme=https"
+        - "traefik.http.routers.alvaro-landing.middlewares=alvaro-landing-https-redirect"
+        - "traefik.http.routers.alvaro-landing-secure.entrypoints=https"
+        - "traefik.http.routers.alvaro-landing-secure.rule=Host(`alvaro.byronrm.com`)"
+        - "traefik.http.routers.alvaro-landing-secure.tls=true"
+        - "traefik.http.routers.alvaro-landing-secure.tls.certresolver=http"
+        - "traefik.http.routers.alvaro-landing-secure.service=alvaro-landing"
+        - "traefik.http.services.alvaro-landing.loadbalancer.server.port=5000"
+        - "traefik.docker.network=traefik-public"
+
+networks:
+  traefik-public:
+    external: true
